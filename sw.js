@@ -1,11 +1,5 @@
-const CACHE_NAME = 'quant-poster-pwa-v4';
-const CORE_ASSETS = [
-  './',
-  './index.html',
-  './styles.css',
-  './poster-renderer.js',
-  './app.js',
-  './manifest.json',
+const CACHE_NAME = 'quant-poster-pwa-v5';
+const STATIC_ASSETS = [
   './assets/logo.png',
   './assets/line-qr.png',
   './assets/bg-marble-portrait.jpg'
@@ -13,7 +7,7 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
   self.skipWaiting();
 });
@@ -30,20 +24,35 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET') return;
-  if (url.pathname.startsWith('/api/') || url.hostname.includes('googleapis.com')) return;
+  if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
+  // Cache-first only for static images; network-first for HTML/JS/CSS so updates always show immediately
+  const isImage = url.pathname.includes('/assets/');
+  if (isImage) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
