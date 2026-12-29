@@ -68,6 +68,18 @@ function fitFontSize(ctx, text, fontWeight, fontFamily, maxFontSize, minFontSize
   return minFontSize;
 }
 
+function formatNumberWithCommas(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str) return '';
+  const cleaned = str.replace(/,/g, '');
+  if (!/^[+-]?\d+(\.\d+)?$/.test(cleaned)) return str;
+  const [intPart, decPart] = cleaned.split('.');
+  const sign = (intPart.startsWith('-') || intPart.startsWith('+')) ? intPart[0] : '';
+  const digits = sign ? intPart.slice(1) : intPart;
+  const formattedInt = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return decPart !== undefined ? `${sign}${formattedInt}.${decPart}` : `${sign}${formattedInt}`;
+}
+
 export function computePosterGeometry(rowCount, layout = 'portrait') {
   const count = Math.max(1, rowCount);
   if (layout === 'landscape') {
@@ -186,80 +198,81 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
 
   // Layout paddings
   const padX = layout === 'landscape' ? 56 : 42;
-  const padTop = layout === 'landscape' ? 36 : 46;
+  const padTop = layout === 'landscape' ? 30 : 36;
   const padBottom = layout === 'landscape' ? 28 : 34;
   const contentW = width - padX * 2;
 
-  // 4. Header Right (QR + Logo)
-  const qrSize = layout === 'landscape' ? 176 : 170;
-  const logoW = layout === 'landscape' ? 144 : 139;
-  const logoH = qrSize;
-  const headerGap = 16;
+  // 4. Header Right (QR + Enlarged Logo)
+  const logoH = layout === 'landscape' ? 216 : 212;
+  const logoW = Math.round(logoH * (173 / 212));
+  const qrSize = layout === 'landscape' ? 186 : 174;
+  const headerGap = 14;
 
   const logoX = width - padX - logoW;
   const qrX = logoX - headerGap - qrSize;
-  const cardY = padTop;
+  const logoY = padTop;
+  const qrY = padTop + Math.round((logoH - qrSize) / 2);
 
   // QR Card
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
   ctx.shadowBlur = 26;
   ctx.shadowOffsetY = 10;
-  drawRoundedRectPath(ctx, qrX, cardY, qrSize, qrSize, 14);
+  drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, 14);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  drawRoundedRectPath(ctx, qrX, cardY, qrSize, qrSize, 14);
+  drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, 14);
   ctx.clip();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(assets.qr, qrX + 8, cardY + 8, qrSize - 16, qrSize - 16);
+  ctx.drawImage(assets.qr, qrX + 8, qrY + 8, qrSize - 16, qrSize - 16);
   ctx.imageSmoothingEnabled = true;
   ctx.restore();
 
   ctx.save();
-  drawRoundedRectPath(ctx, qrX, cardY, qrSize, qrSize, 14);
+  drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, 14);
   ctx.strokeStyle = 'rgba(244, 212, 142, 0.65)';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
 
-  // Logo Card
+  // Logo Card (Enlarged)
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
-  ctx.shadowBlur = 26;
+  ctx.shadowBlur = 28;
   ctx.shadowOffsetY = 10;
-  drawRoundedRectPath(ctx, logoX, cardY, logoW, logoH, 14);
+  drawRoundedRectPath(ctx, logoX, logoY, logoW, logoH, 16);
   ctx.fillStyle = '#041D37';
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  drawRoundedRectPath(ctx, logoX, cardY, logoW, logoH, 14);
+  drawRoundedRectPath(ctx, logoX, logoY, logoW, logoH, 16);
   ctx.clip();
-  drawImageCover(ctx, assets.logo, logoX, cardY, logoW, logoH);
+  drawImageCover(ctx, assets.logo, logoX, logoY, logoW, logoH);
   ctx.restore();
 
   ctx.save();
-  drawRoundedRectPath(ctx, logoX, cardY, logoW, logoH, 14);
-  ctx.strokeStyle = 'rgba(244, 212, 142, 0.65)';
-  ctx.lineWidth = 2;
+  drawRoundedRectPath(ctx, logoX, logoY, logoW, logoH, 16);
+  ctx.strokeStyle = 'rgba(244, 212, 142, 0.72)';
+  ctx.lineWidth = 2.2;
   ctx.stroke();
   ctx.restore();
 
-  // 5. Header Left (Red Pill Title + Date + Count Badge)
-  const maxTitleBoxW = qrX - padX - 24;
-  const targetTitleSize = layout === 'landscape' ? 62 : 52;
-  const titleFontSize = fitFontSize(ctx, title, '900', SERIF_FONT, targetTitleSize, 32, maxTitleBoxW - 76);
+  // 5. Header Left (Enlarged Red Pill Title + Date + Count Badge)
+  const maxTitleBoxW = qrX - padX - 20;
+  const targetTitleSize = layout === 'landscape' ? 76 : 66;
+  const pillPadX = layout === 'landscape' ? 40 : 32;
+  const titleFontSize = fitFontSize(ctx, title, '900', SERIF_FONT, targetTitleSize, 34, maxTitleBoxW - pillPadX * 2 - 8);
 
   ctx.font = `900 ${titleFontSize}px ${SERIF_FONT}`;
   const titleMetrics = ctx.measureText(title);
-  const pillPadX = 36;
-  const pillH = Math.round(titleFontSize * 1.62);
+  const pillH = Math.round(titleFontSize * 1.56);
   const pillW = Math.min(maxTitleBoxW, Math.ceil(titleMetrics.width + pillPadX * 2 + 12));
   const pillX = padX;
-  const pillY = padTop + 4;
+  const pillY = padTop + 8;
 
   // Red Pill Fill & Glow
   ctx.save();
@@ -296,9 +309,9 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   ctx.restore();
 
   // Date Row
-  const dateRowY = pillY + pillH + (layout === 'landscape' ? 18 : 22);
+  const dateRowY = pillY + pillH + (layout === 'landscape' ? 20 : 24);
   const barX = padX + 10;
-  const barH = 46;
+  const barH = 50;
 
   ctx.save();
   ctx.shadowColor = 'rgba(245, 208, 122, 0.55)';
@@ -313,7 +326,7 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
 
   // Date Text
   ctx.save();
-  ctx.font = `900 56px ${SANS_FONT}`;
+  ctx.font = `900 60px ${SANS_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -329,10 +342,10 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   // Count Badge ("共 N 檔")
   const badgeText = `共 ${rows.length} 檔`;
   ctx.save();
-  ctx.font = `700 22px ${SANS_FONT}`;
+  ctx.font = `700 23px ${SANS_FONT}`;
   const badgeTextW = ctx.measureText(badgeText).width;
   const badgeW = Math.ceil(badgeTextW + 34);
-  const badgeH = 40;
+  const badgeH = 42;
   const badgeX = dateX + dateWidth + 18;
   const badgeY = dateRowY + (barH - badgeH) / 2;
 
@@ -350,8 +363,8 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   ctx.restore();
 
   // 6. Main Table Geometry
-  const headerBottom = Math.max(cardY + qrSize, dateRowY + barH);
-  const tableTop = headerBottom + (layout === 'landscape' ? 22 : 30);
+  const headerBottom = Math.max(logoY + logoH, dateRowY + barH);
+  const tableTop = headerBottom + (layout === 'landscape' ? 20 : 24);
   const footerH = 38;
   const footerGap = layout === 'landscape' ? 16 : 20;
   const tableBottom = height - padBottom - footerH - footerGap;
@@ -508,12 +521,12 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
       ctx.restore();
     }
 
-    // Cols 2-5 Numeric Values: [price, buyAmount, buyRatio, buyLots]
+    // Cols 2-5 Numeric Values with thousands commas: [price, buyAmount, buyRatio, buyLots]
     const numValues = [
-      String(row.price ?? ''),
-      String(row.buyAmount ?? ''),
+      formatNumberWithCommas(row.price),
+      formatNumberWithCommas(row.buyAmount),
       String(row.buyRatio ?? ''),
-      String(row.buyLots ?? '')
+      formatNumberWithCommas(row.buyLots)
     ];
 
     numValues.forEach((val, nIdx) => {
