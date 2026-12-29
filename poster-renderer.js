@@ -72,45 +72,53 @@ export function computePosterGeometry(rowCount, layout = 'portrait') {
   const count = Math.max(1, rowCount);
   if (layout === 'landscape') {
     const width = 1920;
-    const thFontSize = 38;
+    const thFontSize = 44;
     let height = 1080;
-    let nameFontSize = 44;
-    let rowFontSize = 40;
+    let nameFontSize = 50;
+    let codeFontSize = 27;
+    let rowFontSize = 48;
     if (count > 8) {
-      height = 360 + count * 94;
-      nameFontSize = 36;
-      rowFontSize = 34;
+      height = 360 + count * 104;
+      nameFontSize = 42;
+      codeFontSize = 23;
+      rowFontSize = 42;
     } else if (count > 6) {
-      nameFontSize = 38;
-      rowFontSize = 36;
+      nameFontSize = 44;
+      codeFontSize = 24;
+      rowFontSize = 44;
     }
-    return { width, height, thFontSize, nameFontSize, rowFontSize };
+    return { width, height, thFontSize, nameFontSize, codeFontSize, rowFontSize };
   }
 
-  // Portrait (default, mobile LINE optimized)
+  // Portrait (default, mobile LINE optimized — 5 wider columns with larger typography)
   const width = 1080;
-  const thFontSize = 27;
+  const thFontSize = 32;
   let height = 1350;
-  let nameFontSize = 40;
-  let rowFontSize = 37;
+  let nameFontSize = 46;
+  let codeFontSize = 26;
+  let rowFontSize = 45;
   if (count <= 4) {
     height = 1080;
-    nameFontSize = 40;
-    rowFontSize = 38;
+    nameFontSize = 46;
+    codeFontSize = 26;
+    rowFontSize = 46;
   } else if (count <= 6) {
     height = 1350;
-    nameFontSize = 40;
-    rowFontSize = 37;
+    nameFontSize = 46;
+    codeFontSize = 26;
+    rowFontSize = 45;
   } else if (count <= 8) {
     height = 1350;
-    nameFontSize = 36;
-    rowFontSize = 34;
+    nameFontSize = 40;
+    codeFontSize = 22;
+    rowFontSize = 40;
   } else {
-    height = 440 + count * 112;
-    nameFontSize = 36;
-    rowFontSize = 34;
+    height = 440 + count * 118;
+    nameFontSize = 41;
+    codeFontSize = 23;
+    rowFontSize = 41;
   }
-  return { width, height, thFontSize, nameFontSize, rowFontSize };
+  return { width, height, thFontSize, nameFontSize, codeFontSize, rowFontSize };
 }
 
 export async function renderPosterToCanvas(canvas, payload, options = {}) {
@@ -133,7 +141,7 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
     : [{ name: '範例股', code: '0000', price: '-', buyAmount: '-', buyRatio: '-', buyLots: '-', limitUp: false }];
 
   const geom = computePosterGeometry(rows.length, layout);
-  const { width, height, thFontSize, nameFontSize, rowFontSize } = geom;
+  const { width, height, thFontSize, nameFontSize, codeFontSize, rowFontSize } = geom;
 
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
@@ -352,14 +360,14 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   const tableH = tableBottom - tableTop;
   const tableRadius = 16;
 
-  const colRatios = [0.215, 0.135, 0.140, 0.205, 0.150, 0.155];
+  const colRatios = [0.240, 0.175, 0.225, 0.180, 0.180];
   const colXs = [tableX];
   const colWs = colRatios.map((r) => tableW * r);
   for (let i = 0; i < colWs.length - 1; i++) {
     colXs.push(colXs[i] + colWs[i]);
   }
 
-  const thHeight = layout === 'landscape' ? 86 : 92;
+  const thHeight = layout === 'landscape' ? 88 : 94;
   const bodyH = tableH - thHeight;
   const rowH = bodyH / rows.length;
 
@@ -386,12 +394,12 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   ctx.fillStyle = thGrad;
   ctx.fillRect(tableX, tableTop, tableW, thHeight);
 
-  // Table Header Labels
-  const headers = ['股票名稱', '股票代號', '股價', '買超金額(萬)', '買超比', '買超張'];
+  // Table Header Labels (5 merged columns)
+  const headers = ['股票', '股價', '買超金額(萬)', '買超比', '買超張'];
   headers.forEach((label, idx) => {
     const cx = colXs[idx] + colWs[idx] / 2;
     const cy = tableTop + thHeight / 2 + 1;
-    const fitSize = fitFontSize(ctx, label, '800', SERIF_FONT, thFontSize, 20, colWs[idx] - 12);
+    const fitSize = fitFontSize(ctx, label, '800', SERIF_FONT, thFontSize, 22, colWs[idx] - 14);
     ctx.save();
     ctx.font = `800 ${fitSize}px ${SERIF_FONT}`;
     ctx.fillStyle = '#FF754F';
@@ -409,7 +417,7 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
     const ry = tableTop + thHeight + rIdx * rowH;
     const midY = ry + rowH / 2 + 1;
 
-    // Col 1: Royal Blue Gradient
+    // Col 1: Royal Blue Gradient (Merged Stock Name + Code)
     const blueGrad = ctx.createLinearGradient(colXs[0], ry, colXs[0] + colWs[0], ry);
     blueGrad.addColorStop(0, 'rgba(13, 21, 70, 0.95)');
     blueGrad.addColorStop(0.55, 'rgba(26, 40, 142, 0.95)');
@@ -417,95 +425,126 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
     ctx.fillStyle = blueGrad;
     ctx.fillRect(colXs[0], ry, colWs[0], rowH);
 
-    // Cols 2-6: Alternating Obsidian
+    // Cols 2-5: Alternating Obsidian
     ctx.fillStyle = rIdx % 2 === 1 ? 'rgba(18, 21, 30, 0.74)' : 'rgba(8, 10, 15, 0.68)';
     ctx.fillRect(colXs[1], ry, tableW - colWs[0], rowH);
 
-    // Limit-Up (Red-Orange) or Limit-Down (Green) Highlight on Price Cell (Col 3, index 2)
+    // Limit-Up (Red-Orange) or Limit-Down (Green) Highlight on Price Cell (Col 2, index 1)
     if (row.limitUp) {
-      const luGrad = ctx.createLinearGradient(colXs[2], ry, colXs[2] + colWs[2], ry + rowH);
+      const luGrad = ctx.createLinearGradient(colXs[1], ry, colXs[1] + colWs[1], ry + rowH);
       luGrad.addColorStop(0, '#FF1E2D');
       luGrad.addColorStop(0.54, '#FF5722');
       luGrad.addColorStop(1, '#FF8C32');
       ctx.fillStyle = luGrad;
-      ctx.fillRect(colXs[2], ry, colWs[2], rowH);
+      ctx.fillRect(colXs[1], ry, colWs[1], rowH);
 
-      // Subtle warm inner glow
       const glow = ctx.createRadialGradient(
-        colXs[2] + colWs[2] / 2, ry + rowH / 2, 4,
-        colXs[2] + colWs[2] / 2, ry + rowH / 2, colWs[2] * 0.72
+        colXs[1] + colWs[1] / 2, ry + rowH / 2, 4,
+        colXs[1] + colWs[1] / 2, ry + rowH / 2, colWs[1] * 0.72
       );
       glow.addColorStop(0, 'rgba(255, 232, 168, 0.22)');
       glow.addColorStop(1, 'rgba(255, 232, 168, 0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(colXs[2], ry, colWs[2], rowH);
+      ctx.fillRect(colXs[1], ry, colWs[1], rowH);
     } else if (row.limitDown) {
-      const ldGrad = ctx.createLinearGradient(colXs[2], ry, colXs[2] + colWs[2], ry + rowH);
+      const ldGrad = ctx.createLinearGradient(colXs[1], ry, colXs[1] + colWs[1], ry + rowH);
       ldGrad.addColorStop(0, '#047857');
       ldGrad.addColorStop(0.54, '#16A34A');
       ldGrad.addColorStop(1, '#22C55E');
       ctx.fillStyle = ldGrad;
-      ctx.fillRect(colXs[2], ry, colWs[2], rowH);
+      ctx.fillRect(colXs[1], ry, colWs[1], rowH);
 
       const glow = ctx.createRadialGradient(
-        colXs[2] + colWs[2] / 2, ry + rowH / 2, 4,
-        colXs[2] + colWs[2] / 2, ry + rowH / 2, colWs[2] * 0.72
+        colXs[1] + colWs[1] / 2, ry + rowH / 2, 4,
+        colXs[1] + colWs[1] / 2, ry + rowH / 2, colWs[1] * 0.72
       );
       glow.addColorStop(0, 'rgba(187, 247, 208, 0.22)');
       glow.addColorStop(1, 'rgba(187, 247, 208, 0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(colXs[2], ry, colWs[2], rowH);
+      ctx.fillRect(colXs[1], ry, colWs[1], rowH);
     }
 
-    // Text values
-    const values = [
-      String(row.name ?? ''),
-      String(row.code ?? ''),
+    // Col 1 Text: Stacked Stock Name (top) + Stock Code (bottom)
+    const stockName = String(row.name ?? '').trim();
+    const stockCode = String(row.code ?? '').trim();
+    const col1Cx = colXs[0] + colWs[0] / 2;
+
+    if (stockCode) {
+      const nSize = fitFontSize(ctx, stockName, '900', SERIF_FONT, nameFontSize, 22, colWs[0] - 18);
+      const cSize = fitFontSize(ctx, stockCode, '700', SANS_FONT, codeFontSize, 18, colWs[0] - 18);
+      const gap = Math.max(6, Math.round(rowH * 0.055));
+      const totalStackH = nSize + gap + cSize;
+      const nameY = ry + (rowH - totalStackH) / 2 + nSize * 0.52;
+      const codeY = ry + (rowH - totalStackH) / 2 + nSize + gap + cSize * 0.52;
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${nSize}px ${SERIF_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fillText(stockName, col1Cx, nameY);
+
+      ctx.font = `700 ${cSize}px ${SANS_FONT}`;
+      ctx.fillStyle = 'rgba(214, 232, 255, 0.92)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = 1;
+      ctx.fillText(stockCode, col1Cx, codeY);
+      ctx.restore();
+    } else {
+      const nSize = fitFontSize(ctx, stockName, '900', SERIF_FONT, nameFontSize, 22, colWs[0] - 18);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${nSize}px ${SERIF_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fillText(stockName, col1Cx, midY);
+      ctx.restore();
+    }
+
+    // Cols 2-5 Numeric Values: [price, buyAmount, buyRatio, buyLots]
+    const numValues = [
       String(row.price ?? ''),
       String(row.buyAmount ?? ''),
       String(row.buyRatio ?? ''),
       String(row.buyLots ?? '')
     ];
 
-    values.forEach((val, cIdx) => {
+    numValues.forEach((val, nIdx) => {
+      const cIdx = nIdx + 1;
       const cx = colXs[cIdx] + colWs[cIdx] / 2;
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      if (cIdx === 0) {
-        const size = fitFontSize(ctx, val, '900', SERIF_FONT, nameFontSize, 20, colWs[0] - 16);
-        ctx.font = `900 ${size}px ${SERIF_FONT}`;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 2;
-      } else {
-        const isLimitUpPrice = cIdx === 2 && Boolean(row.limitUp);
-        const isLimitDownPrice = cIdx === 2 && !row.limitUp && Boolean(row.limitDown);
-        const weight = (isLimitUpPrice || isLimitDownPrice) ? '900' : (cIdx === 4 ? '800' : (cIdx === 1 ? '600' : '700'));
-        const size = fitFontSize(ctx, val, weight, SANS_FONT, rowFontSize, 20, colWs[cIdx] - 14);
-        ctx.font = `${weight} ${size}px ${SANS_FONT}`;
-        if (isLimitUpPrice) {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.shadowColor = 'rgba(96, 10, 0, 0.55)';
-        } else if (isLimitDownPrice) {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.shadowColor = 'rgba(2, 44, 24, 0.6)';
-        } else if (cIdx === 4) {
-          ctx.fillStyle = '#FCE9B8';
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-        } else if (cIdx === 1) {
-          ctx.fillStyle = '#E6ECF5';
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-        } else {
-          ctx.fillStyle = '#F8FAFC';
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-        }
-        ctx.shadowBlur = 7;
-        ctx.shadowOffsetY = 2;
-      }
+      const isLimitUpPrice = cIdx === 1 && Boolean(row.limitUp);
+      const isLimitDownPrice = cIdx === 1 && !row.limitUp && Boolean(row.limitDown);
+      const isRatio = cIdx === 3;
+      const weight = (isLimitUpPrice || isLimitDownPrice) ? '900' : (isRatio ? '800' : '700');
+      const size = fitFontSize(ctx, val, weight, SANS_FONT, rowFontSize, 22, colWs[cIdx] - 16);
+      ctx.font = `${weight} ${size}px ${SANS_FONT}`;
 
+      if (isLimitUpPrice) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(96, 10, 0, 0.55)';
+      } else if (isLimitDownPrice) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(2, 44, 24, 0.6)';
+      } else if (isRatio) {
+        ctx.fillStyle = '#FCE9B8';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
+      } else {
+        ctx.fillStyle = '#F8FAFC';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
+      }
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 2;
       ctx.fillText(val, cx, midY);
       ctx.restore();
     });
