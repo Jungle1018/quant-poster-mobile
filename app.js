@@ -36,21 +36,23 @@ const OCR_PROMPT = `你是台灣股市隔日衝籌碼清單辨識專家。請精
       "buyAmount": "買超金額(萬)（純數字字串，不含單位與逗號）",
       "buyRatio": "買超比（保留 %，如 61.3%）",
       "buyLots": "買超張（整數字串，不含逗號）",
-      "limitUp": false
+      "limitUp": false,
+      "limitDown": false
     }
   ]
 }
 
 重要判讀規則：
 1. 手機看盤軟體常見雙行排版：
-   - 第一欄常為上方「股票名稱」、下方「股票代號」（有時股名後方會有星號 * 或下方有「今日漲停」小標籤），請分別拆成 name 與 code（name 不需包含「今日漲停」字樣）。
+   - 第一欄常為上方「股票名稱」、下方「股票代號」（有時股名後方會有星號 * 或下方有「今日漲停／今日跌停」小標籤），請分別拆成 name 與 code（name 不需包含「今日漲停／今日跌停」字樣）。
    - 第二欄常為上方「股價」、下方「▲/▼漲跌幅%」，price 只取上方股價數字。
    - 忽略截圖最上方的頁籤（如 買超金額Top15 / 賣超金額Top15）與最下方的統計區間列（如 1 5 20 60 120 240 天）。
 2. date：若截圖有明確日期請轉成 4 碼 MMDD（例如 12/24 -> 1224）；若截圖沒有日期則回傳空字串 ""。
 3. title：固定預設 "隔日衝籌碼追蹤"（不要用「買超金額Top15」取代）。
 4. limitUp：只要該檔股票符合任一條件即設為 true：①股價數字有紅底/橘紅底色塊；②有「今日漲停」或「漲停」紅字標籤；③漲幅達漲停門檻（約 ▲9.8% ~ ▲10% 且標紅）。否則設為 false。
-5. 仔細核對「股價 × 買超張 ÷ 10」應約等於「買超金額(萬)」，避免多看或少看一個位數。
-6. 完整保留每一列與原本由上到下的順序，不可遺漏。`;
+5. limitDown：只要該檔股票股價有綠底色塊、標註「今日跌停」或「跌停」、或跌幅達跌停門檻（約 ▼9.8% ~ ▼10% 且標綠），則設為 true；否則為 false。
+6. 仔細核對「股價 × 買超張 ÷ 10」應約等於「買超金額(萬)」，避免多看或少看一個位數。
+7. 完整保留每一列與原本由上到下的順序，不可遺漏。`;
 
 const state = {
   title: SAMPLE_1224.title,
@@ -204,7 +206,8 @@ function renderRowsEditor() {
   el.rowsList.innerHTML = '';
   state.rows.forEach((row, idx) => {
     const card = document.createElement('div');
-    card.className = `row-card${row.limitUp ? ' is-limit-up' : ''}`;
+    const limitClass = row.limitUp ? ' is-limit-up' : (row.limitDown ? ' is-limit-down' : '');
+    card.className = `row-card${limitClass}`;
 
     const warnMsg = checkRowSanity(row);
     card.innerHTML = `
@@ -212,6 +215,9 @@ function renderRowsEditor() {
         <span class="row-index">${idx + 1}</span>
         <button type="button" class="limit-toggle ${row.limitUp ? 'active' : ''}" data-action="limitUp">
           ${row.limitUp ? '🔥 當日漲停' : '設為漲停'}
+        </button>
+        <button type="button" class="limit-down-toggle ${row.limitDown ? 'active' : ''}" data-action="limitDown">
+          ${row.limitDown ? '❄️ 當日跌停' : '設為跌停'}
         </button>
         <button type="button" class="mini-btn" data-action="up" title="上移">↑</button>
         <button type="button" class="mini-btn" data-action="down" title="下移">↓</button>
@@ -269,6 +275,10 @@ function renderRowsEditor() {
         const act = btn.dataset.action;
         if (act === 'limitUp') {
           row.limitUp = !row.limitUp;
+          if (row.limitUp) row.limitDown = false;
+        } else if (act === 'limitDown') {
+          row.limitDown = !row.limitDown;
+          if (row.limitDown) row.limitUp = false;
         } else if (act === 'up' && idx > 0) {
           [state.rows[idx - 1], state.rows[idx]] = [state.rows[idx], state.rows[idx - 1]];
         } else if (act === 'down' && idx < state.rows.length - 1) {
@@ -460,7 +470,8 @@ async function runOcr() {
       buyAmount: String(r.buyAmount ?? '').replace(/,/g, '').trim(),
       buyRatio: formatRatio(r.buyRatio),
       buyLots: String(r.buyLots ?? '').replace(/,/g, '').trim(),
-      limitUp: Boolean(r.limitUp)
+      limitUp: Boolean(r.limitUp),
+      limitDown: !r.limitUp && Boolean(r.limitDown)
     }));
 
     saveDraft();
@@ -500,6 +511,7 @@ function parsePastedText(text) {
     const cols = line.split(/[\t,，]+|\s+/).filter(Boolean);
     if (cols.length < 6) continue;
     const limitUp = cols.slice(6).some((t) => /漲停|true|yes|1|紅/i.test(t));
+    const limitDown = !limitUp && cols.slice(6).some((t) => /跌停|綠/i.test(t));
     parsedRows.push({
       name: cols[0],
       code: cols[1],
@@ -507,7 +519,8 @@ function parsePastedText(text) {
       buyAmount: cols[3],
       buyRatio: formatRatio(cols[4]),
       buyLots: cols[5],
-      limitUp
+      limitUp,
+      limitDown
     });
   }
   return parsedRows;
@@ -672,7 +685,8 @@ el.btnAddRow.addEventListener('click', () => {
     buyAmount: '',
     buyRatio: '',
     buyLots: '',
-    limitUp: false
+    limitUp: false,
+    limitDown: false
   });
   saveDraft();
   renderRowsEditor();
