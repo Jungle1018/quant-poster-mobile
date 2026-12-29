@@ -90,33 +90,33 @@ export function computePosterGeometry(rowCount, layout = 'portrait') {
     return { width, height, thFontSize, nameFontSize, codeFontSize, rowFontSize };
   }
 
-  // Portrait (default, mobile LINE optimized — 5 wider columns with larger typography)
+  // Portrait (default, mobile LINE optimized — 5 wider columns with bold large typography)
   const width = 1080;
   const thFontSize = 32;
   let height = 1350;
-  let nameFontSize = 46;
-  let codeFontSize = 26;
-  let rowFontSize = 45;
+  let nameFontSize = 52;
+  let codeFontSize = 28;
+  let rowFontSize = 50;
   if (count <= 4) {
     height = 1080;
-    nameFontSize = 46;
-    codeFontSize = 26;
-    rowFontSize = 46;
+    nameFontSize = 52;
+    codeFontSize = 28;
+    rowFontSize = 50;
   } else if (count <= 6) {
     height = 1350;
-    nameFontSize = 46;
-    codeFontSize = 26;
-    rowFontSize = 45;
+    nameFontSize = 52;
+    codeFontSize = 28;
+    rowFontSize = 50;
   } else if (count <= 8) {
     height = 1350;
-    nameFontSize = 40;
-    codeFontSize = 22;
-    rowFontSize = 40;
+    nameFontSize = 44;
+    codeFontSize = 24;
+    rowFontSize = 44;
   } else {
-    height = 440 + count * 118;
-    nameFontSize = 41;
-    codeFontSize = 23;
-    rowFontSize = 41;
+    height = 440 + count * 124;
+    nameFontSize = 45;
+    codeFontSize = 25;
+    rowFontSize = 45;
   }
   return { width, height, thFontSize, nameFontSize, codeFontSize, rowFontSize };
 }
@@ -395,7 +395,7 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   ctx.fillRect(tableX, tableTop, tableW, thHeight);
 
   // Table Header Labels (5 merged columns)
-  const headers = ['股票', '股價', '買超金額(萬)', '買超比', '買超張'];
+  const headers = ['股票 / 代號', '股價', '買超金額(萬)', '買超比', '買超張'];
   headers.forEach((label, idx) => {
     const cx = colXs[idx] + colWs[idx] / 2;
     const cy = tableTop + thHeight / 2 + 1;
