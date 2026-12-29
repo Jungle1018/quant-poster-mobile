@@ -1,0 +1,25 @@
+{
+  "name": "量化玩家｜隔日衝海報生成器",
+  "short_name": "隔日衝海報",
+  "description": "手機貼上股票清單截圖，自動辨識數據與漲停並產出高質感黑金海報，一鍵分享至 LINE 社群。",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07080C",
+  "theme_color": "#07080C",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
