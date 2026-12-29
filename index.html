@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>量化玩家｜隔日衝海報生成器</title>
+  <meta name="theme-color" content="#07080C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="隔日衝海報" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/logo.png" />
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;600;700;800;900&family=Noto+Serif+TC:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/logo.png" alt="量化玩家" class="brand-icon" />
+        <div>
+          <div class="brand-name">量化玩家</div>
+          <div class="brand-sub">隔日衝海報生成器</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnSample" class="icon-pill" type="button" title="載入 1224 範例">範例</button>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="設定">⚙️</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Step 1: Screenshot Upload / OCR -->
+      <section class="card upload-card">
+        <div class="section-head">
+          <span class="step-tag">STEP 1</span>
+          <h2>丟上手機截圖，自動辨識清單</h2>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="screenshotInput">
+          <input id="screenshotInput" type="file" accept="image/*" hidden />
+          <div class="dropzone-icon">📷</div>
+          <div class="dropzone-title">點此選擇手機截圖</div>
+          <div class="dropzone-desc">支援看盤軟體、Excel 或網頁截圖（電腦也可直接 Ctrl+V 貼上）</div>
+          <div id="ocrStatusPill" class="ocr-pill">檢查辨識設定中…</div>
+        </label>
+
+        <div id="uploadPreviewWrap" class="upload-preview hidden">
+          <img id="uploadPreviewImg" alt="已上傳截圖" />
+          <div class="upload-preview-actions">
+            <button id="btnReRecognize" class="btn-secondary small" type="button">🔄 重新辨識</button>
+            <button id="btnClearUpload" class="btn-ghost small" type="button">清除截圖</button>
+          </div>
+        </div>
+
+        <div id="ocrLoading" class="loading-bar hidden">
+          <span class="spinner"></span>
+          <span>AI 正在辨識股票欄位與當日漲停…</span>
+        </div>
+
+        <div id="ocrFeedback" class="feedback hidden"></div>
+
+        <!-- Optional Quick Text Paste (works 100% offline without API Key) -->
+        <details class="paste-drawer">
+          <summary>📋 或直接貼上文字清單（免 API Key 離線可用）</summary>
+          <div class="paste-body">
+            <textarea id="pasteTextarea" rows="4" placeholder="每行一檔，以空白、Tab 或逗號分隔：&#10;晶技 3042 118 6882 25.2% 571&#10;中華資安 7765 675 23294 2.3% 342 漲停"></textarea>
+            <button id="btnParseText" class="btn-secondary full" type="button">套用文字清單</button>
+          </div>
+        </details>
+      </section>
+
+      <!-- Step 2: Live Poster Preview & One-Tap Share -->
+      <section class="card preview-card">
+        <div class="section-head">
+          <span class="step-tag">STEP 2</span>
+          <h2>海報即時預覽</h2>
+          <span id="posterMeta" class="meta-chip">2160×2700</span>
+        </div>
+
+        <div class="poster-stage">
+          <canvas id="posterCanvas" class="hidden"></canvas>
+          <img id="posterPreviewImg" class="poster-img" alt="隔日衝海報成品預覽" />
+        </div>
+        <p class="hint-text">💡 iPhone / LINE 內建瀏覽器也可直接<strong>長按上方海報圖片</strong>儲存至相簿</p>
+
+        <div class="poster-controls">
+          <div class="segmented" role="group" aria-label="海報版型">
+            <button type="button" class="seg-btn active" data-layout="portrait">📱 直式手機版</button>
+            <button type="button" class="seg-btn" data-layout="landscape">🖥️ 16:9 橫式</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Quick Data Fine-Tuning -->
+      <section class="card editor-card">
+        <div class="section-head">
+          <span class="step-tag">STEP 3</span>
+          <h2>清單微調（核對／手動改漲停）</h2>
+        </div>
+
+        <div class="meta-grid">
+          <label class="field">
+            <span>海報標題</span>
+            <input id="inputTitle" type="text" value="隔日衝籌碼追蹤" />
+          </label>
+          <label class="field">
+            <span>日期 (MMDD)</span>
+            <input id="inputDate" type="text" inputmode="numeric" maxlength="8" value="1224" />
+          </label>
+        </div>
+
+        <div id="rowsList" class="rows-list"></div>
+
+        <button id="btnAddRow" class="btn-secondary full" type="button">＋ 新增一檔股票</button>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom Share Bar -->
+    <div class="bottom-bar">
+      <button id="btnShare" class="btn-primary" type="button">📤 分享到 LINE / 存相簿</button>
+      <button id="btnDownload" class="btn-outline" type="button">💾 下載</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="settingsTitle">⚙️ 截圖辨識設定</h3>
+        <button id="btnCloseSettings" class="icon-btn" type="button" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field">
+          <span>Google Gemini API Key（免費申請，僅存於本機）</span>
+          <input id="inputApiKey" type="password" placeholder="AIzaSy..." autocomplete="off" />
+        </label>
+        <p class="small-note">
+          還沒有 Key？前往 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 免費建立一組。<br />
+          您的 Key <strong>只會儲存在這支手機瀏覽器中</strong>，直接連線至 Google 官方 API，不會經過任何第三方網站。
+        </p>
+
+        <label class="field">
+          <span>辨識模型</span>
+          <select id="selectModel">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦，最新快速免費）</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash（高精度）</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（備用）</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btnSaveSettings" class="btn-primary full" type="button">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
