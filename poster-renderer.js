@@ -421,7 +421,7 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
     ctx.fillStyle = rIdx % 2 === 1 ? 'rgba(18, 21, 30, 0.74)' : 'rgba(8, 10, 15, 0.68)';
     ctx.fillRect(colXs[1], ry, tableW - colWs[0], rowH);
 
-    // Limit-Up Red-Orange Highlight on Price Cell (Col 3, index 2)
+    // Limit-Up (Red-Orange) or Limit-Down (Green) Highlight on Price Cell (Col 3, index 2)
     if (row.limitUp) {
       const luGrad = ctx.createLinearGradient(colXs[2], ry, colXs[2] + colWs[2], ry + rowH);
       luGrad.addColorStop(0, '#FF1E2D');
@@ -437,6 +437,22 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
       );
       glow.addColorStop(0, 'rgba(255, 232, 168, 0.22)');
       glow.addColorStop(1, 'rgba(255, 232, 168, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(colXs[2], ry, colWs[2], rowH);
+    } else if (row.limitDown) {
+      const ldGrad = ctx.createLinearGradient(colXs[2], ry, colXs[2] + colWs[2], ry + rowH);
+      ldGrad.addColorStop(0, '#047857');
+      ldGrad.addColorStop(0.54, '#16A34A');
+      ldGrad.addColorStop(1, '#22C55E');
+      ctx.fillStyle = ldGrad;
+      ctx.fillRect(colXs[2], ry, colWs[2], rowH);
+
+      const glow = ctx.createRadialGradient(
+        colXs[2] + colWs[2] / 2, ry + rowH / 2, 4,
+        colXs[2] + colWs[2] / 2, ry + rowH / 2, colWs[2] * 0.72
+      );
+      glow.addColorStop(0, 'rgba(187, 247, 208, 0.22)');
+      glow.addColorStop(1, 'rgba(187, 247, 208, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(colXs[2], ry, colWs[2], rowH);
     }
@@ -466,12 +482,16 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
         ctx.shadowOffsetY = 2;
       } else {
         const isLimitUpPrice = cIdx === 2 && Boolean(row.limitUp);
-        const weight = isLimitUpPrice ? '900' : (cIdx === 4 ? '800' : (cIdx === 1 ? '600' : '700'));
+        const isLimitDownPrice = cIdx === 2 && !row.limitUp && Boolean(row.limitDown);
+        const weight = (isLimitUpPrice || isLimitDownPrice) ? '900' : (cIdx === 4 ? '800' : (cIdx === 1 ? '600' : '700'));
         const size = fitFontSize(ctx, val, weight, SANS_FONT, rowFontSize, 20, colWs[cIdx] - 14);
         ctx.font = `${weight} ${size}px ${SANS_FONT}`;
         if (isLimitUpPrice) {
           ctx.fillStyle = '#FFFFFF';
           ctx.shadowColor = 'rgba(96, 10, 0, 0.55)';
+        } else if (isLimitDownPrice) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.shadowColor = 'rgba(2, 44, 24, 0.6)';
         } else if (cIdx === 4) {
           ctx.fillStyle = '#FCE9B8';
           ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
@@ -531,8 +551,9 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
 
   // 7. Footer (Legend + Disclaimer)
   const footerMidY = tableBottom + footerGap + footerH / 2;
+  const hasLimitDown = rows.some((r) => !r.limitUp && Boolean(r.limitDown));
 
-  // Legend Swatch
+  // Legend Swatch (Limit-Up)
   const swX = padX + 6;
   const swSize = 22;
   const swY = footerMidY - swSize / 2;
@@ -548,6 +569,7 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   ctx.stroke();
   ctx.restore();
 
+  const upLabel = hasLimitDown ? '紅橘底漲停' : '紅橘底標示為當日漲停';
   ctx.save();
   ctx.font = `700 20px ${SANS_FONT}`;
   ctx.fillStyle = 'rgba(247, 223, 160, 0.94)';
@@ -556,8 +578,35 @@ export async function renderPosterToCanvas(canvas, payload, options = {}) {
   ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
   ctx.shadowBlur = 6;
   ctx.shadowOffsetY = 2;
-  ctx.fillText('紅橘底標示為當日漲停', swX + swSize + 10, footerMidY + 1);
+  ctx.fillText(upLabel, swX + swSize + 10, footerMidY + 1);
+  const upLabelW = ctx.measureText(upLabel).width;
   ctx.restore();
+
+  if (hasLimitDown) {
+    const sw2X = swX + swSize + 10 + upLabelW + 18;
+    ctx.save();
+    const sw2Grad = ctx.createLinearGradient(sw2X, swY, sw2X + swSize, swY + swSize);
+    sw2Grad.addColorStop(0, '#047857');
+    sw2Grad.addColorStop(1, '#22C55E');
+    drawRoundedRectPath(ctx, sw2X, swY, swSize, swSize, 5);
+    ctx.fillStyle = sw2Grad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.font = `700 20px ${SANS_FONT}`;
+    ctx.fillStyle = 'rgba(187, 247, 208, 0.95)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    ctx.fillText('綠底跌停', sw2X + swSize + 10, footerMidY + 1);
+    ctx.restore();
+  }
 
   ctx.save();
   ctx.font = `500 19px ${SANS_FONT}`;
