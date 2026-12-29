@@ -1,4 +1,4 @@
-import { renderPosterToCanvas, preloadPosterAssets } from './poster-renderer.js?v=5';
+import { renderPosterToCanvas, preloadPosterAssets } from './poster-renderer.js?v=6';
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEPRECATED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro']);
