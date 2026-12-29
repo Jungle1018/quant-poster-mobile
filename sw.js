@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quant-poster-pwa-v5';
+const CACHE_NAME = 'quant-poster-pwa-v6';
 const STATIC_ASSETS = [
   './assets/logo.png',
   './assets/line-qr.png',
